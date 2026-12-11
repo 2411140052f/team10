@@ -1,5 +1,5 @@
 class PagesController < ApplicationController
-  before_action :require_staff, only: %i[lost_item_registration handover_registration update_lost_item_status destroy_missing_report]
+  before_action :require_staff, only: %i[lost_item_registration create_lost_item handover_registration update_lost_item_status destroy_missing_report]
 
   def home
     @lost_items = LostItem.includes(photo_attachment: :blob).order(found_at: :desc, created_at: :desc)
@@ -12,7 +12,17 @@ class PagesController < ApplicationController
         # Ignore malformed date filters instead of returning an error.
       end
     end
-    @lost_items = @lost_items.where("found_place LIKE ?", "%#{params[:found_place]}%") if params[:found_place].present?
+    @found_place_area, @found_place_detail = extract_place_parts(
+      area: params[:found_place_area],
+      detail: params[:found_place_detail],
+      combined: params[:found_place]
+    )
+    if @found_place_area.present?
+      @lost_items = @lost_items.where("found_place LIKE ?", "%#{@found_place_area}%")
+      @lost_items = @lost_items.where("found_place LIKE ?", "%#{@found_place_detail}%") if @found_place_detail.present?
+    elsif params[:found_place].present?
+      @lost_items = @lost_items.where("found_place LIKE ?", "%#{params[:found_place]}%")
+    end
     @lost_items = @lost_items.where("category LIKE ?", "%#{params[:category]}%") if params[:category].present?
     case params[:sort]
     when "place"
@@ -30,7 +40,15 @@ class PagesController < ApplicationController
     if params[:name].present?
       @missing_reports = @missing_reports.where("name LIKE ?", "%#{params[:name]}%")
     end
-    if params[:lost_place].present?
+    @lost_place_area, @lost_place_detail = extract_place_parts(
+      area: params[:lost_place_area],
+      detail: params[:lost_place_detail],
+      combined: params[:lost_place]
+    )
+    if @lost_place_area.present?
+      @missing_reports = @missing_reports.where("lost_place LIKE ?", "%#{@lost_place_area}%")
+      @missing_reports = @missing_reports.where("lost_place LIKE ?", "%#{@lost_place_detail}%") if @lost_place_detail.present?
+    elsif params[:lost_place].present?
       @missing_reports = @missing_reports.where("lost_place LIKE ?", "%#{params[:lost_place]}%")
     end
     if params[:feature].present?
@@ -144,7 +162,7 @@ class PagesController < ApplicationController
   def update_lost_item_status
     lost_item = LostItem.find(params[:id])
 
-    if lost_item.update(status: "受け取り済み")
+    if lost_item.update(status: "受け取り済み", handed_over_at: Time.current)
       redirect_to handover_registration_path, notice: "落とし物ID #{lost_item.id} を受け取り済みに変更しました"
     else
       redirect_to handover_registration_path, alert: "ステータスを変更できませんでした"
@@ -173,6 +191,25 @@ class PagesController < ApplicationController
   def missing_report_params
     report_params = params[:missing_report] || params
     report_params = ActionController::Parameters.new(report_params) unless report_params.respond_to?(:permit)
-    report_params.permit(:name, :lost_place, :lost_at, :feature, :category, :photo)
+    permitted = report_params.permit(:name, :lost_place, :lost_at, :feature, :category, :photo)
+
+    area = report_params[:lost_place_area].to_s.strip
+    detail = report_params[:lost_place_detail].to_s.strip
+    if area.present?
+      permitted[:lost_place] = [area, detail].reject(&:blank?).join(" ")
+    end
+
+    permitted
+  end
+
+  def extract_place_parts(area:, detail:, combined:)
+    area_str = area.to_s.strip
+    detail_str = detail.to_s.strip
+
+    if area_str.present? && PagesHelper::PLACE_AREAS.include?(area_str)
+      [area_str, detail_str]
+    else
+      helpers.split_place(combined)
+    end
   end
 end

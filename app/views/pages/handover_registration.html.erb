@@ -22,6 +22,9 @@
       <p>落とし物ID: <%= lost_item.id %></p>
       <p>物の名前: <%= lost_item.name %></p>
       <p>状態: <%= lost_item.status %></p>
+      <% if lost_item.handed_over_at %>
+        <p>受け渡し日時: <%= l(lost_item.handed_over_at, format: :long) %></p>
+      <% end %>
       <% if lost_item.status != "受け取り済み" %>
         <%= button_to "受け取り済みに変更",
               lost_item_status_path(lost_item),
