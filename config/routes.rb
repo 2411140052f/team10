@@ -7,7 +7,9 @@ Rails.application.routes.draw do
   post "deletion_requests", to: "pages#create_deletion_request", as: :deletion_requests
   post "missing_reports", to: "pages#create_missing_report"
   get "staff_login", to: "pages#staff_login"
+  post "staff_login_gate", to: "pages#verify_staff_login_gate", as: :staff_login_gate
   post "staff_login", to: "pages#create_staff_session"
+  post "staff_registration", to: "pages#create_staff", as: :staff_registration
   get "lost_item_registration", to: "pages#lost_item_registration"
   post "lost_item_registration", to: "pages#create_lost_item"
   get "handover_registration", to: "pages#handover_registration"

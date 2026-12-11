@@ -1,12 +1,26 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["button", "areaInput", "detailInput", "combinedInput"]
-  static values = { autoSubmit: Boolean }
+  static targets = ["button", "areaInput", "detailInput", "combinedInput", "errorMessage"]
+  static values = { autoSubmit: Boolean, required: Boolean }
 
   connect() {
     this.updateUI()
     this.syncCombinedValue()
+
+    if (this.requiredValue) {
+      this.form = this.element.closest("form")
+      if (this.form) {
+        this.boundValidate = this.validateOnSubmit.bind(this)
+        this.form.addEventListener("submit", this.boundValidate)
+      }
+    }
+  }
+
+  disconnect() {
+    if (this.form && this.boundValidate) {
+      this.form.removeEventListener("submit", this.boundValidate)
+    }
   }
 
   select(event) {
@@ -26,6 +40,7 @@ export default class extends Controller {
       this.element.closest("form")?.submit()
     } else {
       this.areaInputTarget.value = selectedPlace
+      this.clearError()
       this.updateUI()
       this.syncCombinedValue()
       this.detailInputTarget.focus()
@@ -34,6 +49,25 @@ export default class extends Controller {
 
   updateDetail() {
     this.syncCombinedValue()
+  }
+
+  validateOnSubmit(event) {
+    if (!this.areaInputTarget.value.trim()) {
+      event.preventDefault()
+      this.showError()
+    }
+  }
+
+  showError() {
+    if (this.hasErrorMessageTarget) {
+      this.errorMessageTarget.classList.remove("d-none")
+    }
+  }
+
+  clearError() {
+    if (this.hasErrorMessageTarget) {
+      this.errorMessageTarget.classList.add("d-none")
+    }
   }
 
   updateUI() {

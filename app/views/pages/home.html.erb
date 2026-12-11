@@ -1,31 +1,55 @@
-<h2 class="mb-3 fw-bold">落とし物一覧</h2>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1">落とし物一覧</h1>
+    <p class="text-muted small mb-0">学校に届けられた忘れ物を検索・確認できます。</p>
+  </div>
+  <%= link_to "見つからない場合は捜索願を登録", missing_report_registration_path, class: "btn btn-outline-primary btn-sm" %>
+</div>
 
-<!-- 検索・絞り込みフォーム（相方の機能をBootstrapで装飾） -->
-<div class="card mb-4 shadow-sm border-0 bg-light">
+<div class="card mb-4 shadow-sm border-0">
   <div class="card-body">
     <%= form_with url: root_path, method: :get, data: { turbo: false }, class: "row g-3 align-items-end" do %>
       <div class="col-md-3">
-        <label for="sort" class="form-label fw-bold">並び替え</label>
-        <select id="sort" name="sort" class="form-select">
-          <option value="date" <%= "selected" if params[:sort] == "date" %>>日付</option>
-          <option value="place" <%= "selected" if params[:sort] == "place" %>>場所</option>
-          <option value="category" <%= "selected" if params[:sort] == "category" %>>種類</option>
+        <label for="name" class="form-label fw-semibold">物の名前</label>
+        <input id="name" name="name" type="text" value="<%= params[:name] %>" placeholder="例: 傘、財布" class="form-control">
+      </div>
+      <div class="col-md-3">
+        <label for="feature" class="form-label fw-semibold">色・特徴</label>
+        <input id="feature" name="feature" type="text" value="<%= params[:feature] %>" placeholder="例: 黒、赤いテープ" class="form-control">
+      </div>
+      <div class="col-md-3">
+        <label for="category" class="form-label fw-semibold">種類</label>
+        <input id="category" name="category" type="text" value="<%= params[:category] %>" placeholder="例: 文房具、傘" class="form-control">
+      </div>
+      <div class="col-md-3">
+        <label for="found_at" class="form-label fw-semibold">拾得日</label>
+        <input id="found_at" name="found_at" type="date" value="<%= params[:found_at] %>" class="form-control">
+      </div>
+
+      <div class="col-md-3">
+        <label for="status" class="form-label fw-semibold">受け取り状況</label>
+        <select id="status" name="status" class="form-select">
+          <option value="" <%= "selected" if params[:status].blank? %>>すべて</option>
+          <option value="受け取り前" <%= "selected" if params[:status] == "受け取り前" %>>受け取り前</option>
+          <option value="受け取り済み" <%= "selected" if params[:status] == "受け取り済み" %>>受け取り済み</option>
         </select>
       </div>
       <div class="col-md-3">
-        <label for="found_at" class="form-label fw-bold">日時で絞り込み</label>
-        <input id="found_at" name="found_at" type="date" value="<%= params[:found_at] %>" class="form-control">
+        <label for="sort" class="form-label fw-semibold">並び替え</label>
+        <select id="sort" name="sort" class="form-select">
+          <option value="date" <%= "selected" if params[:sort].blank? || params[:sort] == "date" %>>日付が新しい順</option>
+          <option value="place" <%= "selected" if params[:sort] == "place" %>>場所順</option>
+          <option value="category" <%= "selected" if params[:sort] == "category" %>>種類順</option>
+        </select>
       </div>
-      <div class="col-md-3">
-        <label for="category" class="form-label fw-bold">種類で絞り込み</label>
-        <input id="category" name="category" type="text" value="<%= params[:category] %>" class="form-control">
+      <div class="col-md-6 d-flex gap-2 justify-content-md-end">
+        <button type="submit" class="btn btn-primary px-4">検索</button>
+        <%= link_to "リセット", root_path, class: "btn btn-outline-secondary" %>
       </div>
-      <div class="col-md-3">
-        <button type="submit" class="btn btn-primary w-100">検索</button>
-      </div>
-      <div class="col-12" data-controller="place-selector" data-place-selector-auto-submit-value="true">
-        <label for="found_place_detail" class="form-label fw-bold">場所で絞り込み</label>
-        <div class="d-flex flex-wrap gap-2 mb-2">
+
+      <div class="col-12 border-top pt-3" data-controller="place-selector" data-place-selector-auto-submit-value="true">
+        <label for="found_place_detail" class="form-label fw-semibold">場所で絞り込み</label>
+        <div class="d-flex flex-wrap gap-2 mb-2 place-btn-group">
           <% place_areas.each do |area| %>
             <% selected = @found_place_area == area %>
             <button type="button"
@@ -44,7 +68,7 @@
                name="found_place_detail"
                type="text"
                value="<%= @found_place_detail %>"
-               placeholder="場所を選択後に詳細を入力（任意）"
+               placeholder="場所ボタンを選択後に詳細を入力（任意）"
                class="form-control"
                data-place-selector-target="detailInput"
                data-action="input->place-selector#updateDetail"
@@ -54,44 +78,51 @@
   </div>
 </div>
 
-<!-- カード型デザインのグリッド -->
-<div class="row row-cols-1 row-cols-md-3 g-4">
-  <% @lost_items.each do |lost_item| %>
-    <div class="col">
-      <div class="card h-100 shadow-sm border-0 bg-light">
-        <!-- 写真部分 -->
-        <% if lost_item.photo.attached? %>
-          <%= image_tag lost_item.photo, class: "card-img-top rounded-top", style: "height: 200px; object-fit: cover;" %>
-        <% else %>
-          <div class="card-img-top bg-secondary text-white d-flex align-items-center justify-content-center rounded-top" style="height: 200px;">
-            <span class="fs-5">NO IMAGE</span>
+<% if @lost_items.any? %>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+    <% @lost_items.each do |lost_item| %>
+      <div class="col">
+        <div class="card h-100 shadow-sm border-0 item-card">
+          <% if lost_item.photo.attached? %>
+            <%= image_tag lost_item.photo, alt: lost_item.name, class: "card-img-top item-card-img" %>
+          <% else %>
+            <div class="card-img-top bg-secondary-subtle text-secondary d-flex align-items-center justify-content-center item-card-img">
+              <span class="fw-semibold">NO IMAGE</span>
+            </div>
+          <% end %>
+
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+              <h5 class="card-title fw-bold text-dark mb-0"><%= lost_item.name %></h5>
+              <span class="badge <%= lost_item.status == '受け取り済み' ? 'bg-success' : 'bg-warning text-dark' %> flex-shrink-0">
+                <%= lost_item.status %>
+              </span>
+            </div>
+            <p class="card-text text-muted small mb-0">
+              <strong>場所:</strong> <%= lost_item.found_place %><br>
+              <% if lost_item.found_at %>
+                <strong>日時:</strong> <%= l(lost_item.found_at, format: :short) %><br>
+              <% end %>
+              <% if lost_item.category.present? %>
+                <strong>種類:</strong> <%= lost_item.category %><br>
+              <% end %>
+              <% if lost_item.feature.present? %>
+                <strong>特徴:</strong> <%= lost_item.feature %><br>
+              <% end %>
+              <% if lost_item.handed_over_at %>
+                <strong>受け渡し日時:</strong> <%= l(lost_item.handed_over_at, format: :short) %><br>
+              <% end %>
+            </p>
           </div>
-        <% end %>
-        
-        <!-- テキスト部分 -->
-        <div class="card-body">
-          <h5 class="card-title fw-bold text-dark"><%= lost_item.name %></h5>
-          <p class="card-text text-muted mb-2">
-            <strong>場所:</strong> <%= lost_item.found_place %><br>
-            <% if lost_item.found_at %>
-              <strong>日時:</strong> <%= l(lost_item.found_at, format: :short) %><br>
-            <% end %>
-            <% if lost_item.category.present? %>
-              <strong>種類:</strong> <%= lost_item.category %><br>
-            <% end %>
-            <% if lost_item.feature.present? %>
-              <strong>特徴:</strong> <%= lost_item.feature %><br>
-            <% end %>
-            <% if lost_item.handed_over_at %>
-              <strong>受け渡し日時:</strong> <%= l(lost_item.handed_over_at, format: :short) %><br>
-            <% end %>
-          </p>
-          <!-- ステータスバッジ -->
-          <span class="badge <%= lost_item.status == '受け取り済み' ? 'bg-success' : 'bg-warning text-dark' %> px-2 py-1">
-            <%= lost_item.status %>
-          </span>
         </div>
       </div>
+    <% end %>
+  </div>
+<% else %>
+  <div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5 text-muted">
+      <p class="mb-2">該当する落とし物は見つかりませんでした。</p>
+      <%= link_to "条件をリセットして一覧を見る", root_path, class: "btn btn-outline-primary btn-sm" %>
     </div>
-  <% end %>
-</div>
+  </div>
+<% end %>

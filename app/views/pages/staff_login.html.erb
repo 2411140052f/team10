@@ -1,25 +1,82 @@
-<div class="row justify-content-center mt-5">
-  <div class="col-md-6 col-lg-5">
-    <div class="card shadow-sm border-0">
-      <div class="card-body p-4 p-md-5">
-        <h2 class="card-title text-center fw-bold mb-4">職員ログイン</h2>
+<% if @staff_login_unlocked %>
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">職員ログイン・新規登録</h1>
+    <p class="text-muted small mb-0">登録済みのアカウントでログインするか、新しく職員アカウントを作成してください。</p>
+  </div>
 
-        <%= form_with url: staff_login_path, method: :post, data: { turbo: false } do |form| %>
-          <div class="mb-3">
-            <%= form.label :username, "ユーザー名", class: "form-label fw-bold" %>
-            <%= form.text_field :username, autocomplete: "username", required: true, class: "form-control", placeholder: "ユーザー名を入力" %>
-          </div>
+  <div class="row g-4">
+    <div class="col-md-6">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0">職員ログイン</h2>
+        </div>
+        <div class="card-body">
+          <%= form_with url: staff_login_path, method: :post, data: { turbo: false }, class: "vstack gap-3" do |form| %>
+            <div>
+              <%= form.label :username, "ユーザー名", class: "form-label fw-semibold" %>
+              <%= form.text_field :username, value: params[:username], autocomplete: "username", required: true, placeholder: "ユーザー名を入力", class: "form-control" %>
+            </div>
+            <div>
+              <%= form.label :password, "パスワード", class: "form-label fw-semibold" %>
+              <%= form.password_field :password, autocomplete: "current-password", required: true, placeholder: "パスワードを入力", class: "form-control" %>
+            </div>
+            <div class="pt-2">
+              <button type="submit" class="btn btn-primary w-100">ログイン</button>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    </div>
 
-          <div class="mb-4">
-            <%= form.label :password, "パスワード", class: "form-label fw-bold" %>
-            <%= form.password_field :password, autocomplete: "current-password", required: true, class: "form-control", placeholder: "パスワードを入力" %>
-          </div>
-
-          <div class="d-grid">
-            <button type="submit" class="btn btn-primary btn-lg">ログイン</button>
-          </div>
-        <% end %>
+    <div class="col-md-6">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-header bg-white border-bottom py-3">
+          <h2 class="h5 fw-bold mb-0">職員新規登録</h2>
+        </div>
+        <div class="card-body">
+          <% staff_model = @new_staff || Staff.new %>
+          <%= form_with model: staff_model, url: staff_registration_path, method: :post, data: { turbo: false }, class: "vstack gap-3" do |form| %>
+            <div>
+              <%= form.label :username, "ユーザー名", class: "form-label fw-semibold" %>
+              <span class="badge bg-danger ms-1">必須</span>
+              <%= form.text_field :username, autocomplete: "username", required: true, placeholder: "例: staff_tanaka", class: "form-control" %>
+            </div>
+            <div>
+              <%= form.label :password, "パスワード", class: "form-label fw-semibold" %>
+              <span class="badge bg-danger ms-1">必須</span>
+              <%= form.password_field :password, autocomplete: "new-password", required: true, minlength: 6, placeholder: "6文字以上で入力", class: "form-control" %>
+            </div>
+            <div>
+              <%= form.label :password_confirmation, "パスワード（確認）", class: "form-label fw-semibold" %>
+              <span class="badge bg-danger ms-1">必須</span>
+              <%= form.password_field :password_confirmation, autocomplete: "new-password", required: true, minlength: 6, placeholder: "確認のためもう一度入力（6文字以上）", class: "form-control" %>
+            </div>
+            <div class="pt-2">
+              <%= form.submit "職員アカウントを登録", class: "btn btn-success w-100" %>
+            </div>
+          <% end %>
+        </div>
       </div>
     </div>
   </div>
-</div>
+<% else %>
+  <div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white border-bottom py-3">
+          <h1 class="h5 fw-bold mb-0">職員ページ アクセス認証</h1>
+        </div>
+        <div class="card-body">
+          <p class="text-muted small mb-3">職員ログインページへ進むには、アクセスパスワードを入力してください。</p>
+          <%= form_with url: staff_login_gate_path, method: :post, data: { turbo: false }, class: "vstack gap-3" do |form| %>
+            <div>
+              <%= form.label :gate_password, "アクセスパスワード", class: "form-label fw-semibold" %>
+              <%= form.password_field :gate_password, required: true, autofocus: true, autocomplete: "off", placeholder: "アクセスパスワードを入力", class: "form-control" %>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">次へ</button>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+<% end %>
