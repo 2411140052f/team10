@@ -5,6 +5,33 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     @staff = Staff.create!(username: "test_staff", password: "password123", role: "staff")
   end
 
+  def unlock_staff_login_gate
+    post staff_login_gate_url, params: { gate_password: "abcd1234" }
+    assert_redirected_to staff_login_url
+  end
+
+  def login_as_staff(username: "test_staff", password: "password123")
+    unlock_staff_login_gate
+    post staff_login_url, params: { username: username, password: password }
+  end
+
+  def sample_photo_upload
+    png_bytes = [
+      137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
+      0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137,
+      0, 0, 0, 10, 73, 68, 65, 84, 120, 156, 99, 0, 1, 0, 0, 5, 0, 1,
+      13, 10, 45, 180, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130
+    ].pack("C*")
+    Rack::Test::UploadedFile.new(StringIO.new(png_bytes), "image/png", original_filename: "sample.png")
+  end
+
+  def create_lost_item!(attrs = {})
+    item = LostItem.new({ status: "受け取り前", staff: @staff }.merge(attrs))
+    item.photo.attach(io: StringIO.new(sample_photo_upload.read), filename: "sample.png", content_type: "image/png")
+    item.save!
+    item
+  end
+
   test "should get home" do
     get root_url
     assert_response :success
@@ -21,6 +48,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[name='missing_report[name]'][maxlength='39']"
     assert_select "textarea[name='missing_report[feature]'][maxlength='39']"
+    assert_select "input[name='missing_report[category]']"
     assert_select "input[name='deletion_request[student_number]'][maxlength='10'][inputmode='numeric'][pattern='[0-9]{10}']"
   end
 
@@ -63,35 +91,79 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_empty DeletionRequest.all
   end
 
-  test "should get staff login" do
+  test "staff login requires access password gate before showing login and registration forms" do
     get staff_login_url
     assert_response :success
+    assert_select "input[name='gate_password']"
+    assert_select "input[name='username']", count: 0
+
+    post staff_login_gate_url, params: { gate_password: "wrongpass" }
+    assert_response :unprocessable_entity
+    assert_select "p[role='alert']", text: "アクセスパスワードが正しくありません"
+
+    post staff_login_url, params: { username: "test_staff", password: "password123" }
+    assert_redirected_to staff_login_url
+
+    post staff_registration_url, params: {
+      staff: { username: "new_staff", password: "password123", password_confirmation: "password123" }
+    }
+    assert_redirected_to staff_login_url
+    assert_nil Staff.find_by(username: "new_staff")
+
+    unlock_staff_login_gate
+    get staff_login_url
+    assert_response :success
+    assert_select "input[name='username']"
+    assert_select "input[name='staff[username]']"
   end
 
-  test "should get lost item registration" do
-    post staff_login_url, params: { username: "test_staff", password: "password123" }
+  test "should register a new staff account after passing gate" do
+    unlock_staff_login_gate
+
+    post staff_registration_url, params: {
+      staff: {
+        username: "new_staff",
+        password: "password123",
+        password_confirmation: "password123"
+      }
+    }
+
+    assert_redirected_to lost_item_registration_url
+    assert_not_nil Staff.find_by(username: "new_staff")
+
     get lost_item_registration_url
     assert_response :success
   end
 
+  test "should get lost item registration with 6 place buttons" do
+    login_as_staff
+    get lost_item_registration_url
+    assert_response :success
+    PagesHelper::PLACE_AREAS.each do |area|
+      assert_select "button[data-place='#{area}']", text: area
+    end
+    assert_select "input#lost_item_found_place_detail[disabled]"
+  end
+
   test "should get handover registration" do
-    post staff_login_url, params: { username: "test_staff", password: "password123" }
+    login_as_staff
     get handover_registration_url
     assert_response :success
   end
 
   test "should login with valid credentials" do
-    post staff_login_url, params: { username: "test_staff", password: "password123" }
+    login_as_staff
     assert_redirected_to lost_item_registration_url
   end
 
   test "should reject invalid credentials" do
+    unlock_staff_login_gate
     post staff_login_url, params: { username: "test_staff", password: "wrong" }
     assert_response :unprocessable_entity
   end
 
   test "should log out and redirect to home" do
-    post staff_login_url, params: { username: "test_staff", password: "password123" }
+    login_as_staff
     delete logout_url
     assert_redirected_to root_url
 
@@ -119,26 +191,46 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal lost_item_count, LostItem.count
   end
 
-  test "should register a lost item and show it on home" do
-    post staff_login_url, params: { username: "test_staff", password: "password123" }
+  test "should register a lost item with area and detail and show it on home" do
+    login_as_staff
     lost_item_count = LostItem.count
     post lost_item_registration_url, params: {
       lost_item: {
         name: "黒い傘",
-        found_place: "図書館",
+        found_place_area: "1号館",
+        found_place_detail: "101教室",
         found_at: "2026-11-20T10:30",
         feature: "取っ手に赤いテープ",
-        category: "傘"
+        category: "傘",
+        photo: sample_photo_upload
       }
     }
 
     assert_redirected_to root_url
     assert_equal lost_item_count + 1, LostItem.count
-    assert_nil LostItem.order(:id).last.handed_over_at
+    created = LostItem.order(:id).last
+    assert_equal "1号館 101教室", created.found_place
+    assert_nil created.handed_over_at
 
     get root_url
     assert_response :success
     assert_select "h5", text: "黒い傘"
+  end
+
+  test "should require photo when registering a lost item" do
+    login_as_staff
+    lost_item_count = LostItem.count
+
+    post lost_item_registration_url, params: {
+      lost_item: {
+        name: "写真なしの傘",
+        found_place_area: "1号館"
+      }
+    }
+
+    assert_response :unprocessable_entity
+    assert_select "p[role='alert']", text: /写真を添付してください/
+    assert_equal lost_item_count, LostItem.count
   end
 
   test "should register a missing report without staff login and show it in the list" do
@@ -149,6 +241,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
         name: "青いペンケース",
         lost_place: "体育館",
         lost_at: "2026-11-20T09:15",
+        category: "文房具",
         feature: "前面に白い星マーク"
       }
     }
@@ -158,21 +251,21 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
 
     report = MissingReport.order(:code).last
     assert_equal 1, report.code if missing_report_count.zero?
+    assert_equal "文房具", report.category
 
     get missing_reports_url
     assert_response :success
     assert_select "h3", text: "青いペンケース"
   end
 
-  test "should change a lost item status to handed over" do
-    post staff_login_url, params: { username: "test_staff", password: "password123" }
-    lost_item = LostItem.create!(
+  test "should change a lost item status to handed over and revert to pending" do
+    login_as_staff
+    lost_item = create_lost_item!(
       name: "赤い帽子",
-      found_place: "校門",
+      found_place: "屋外 校門",
       found_at: "2026-11-20T08:00",
       feature: "黄色いマーク",
-      status: "受け取り前",
-      staff: @staff
+      status: "受け取り前"
     )
 
     patch lost_item_status_url(lost_item)
@@ -189,10 +282,16 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     get root_url
     assert_response :success
     assert_select "strong", text: "受け渡し日時:"
+
+    patch lost_item_status_url(lost_item), params: { status: "受け取り前" }
+    assert_redirected_to handover_registration_url
+    lost_item.reload
+    assert_equal "受け取り前", lost_item.status
+    assert_nil lost_item.handed_over_at
   end
 
   test "should delete a matching missing report by id" do
-    post staff_login_url, params: { username: "test_staff", password: "password123" }
+    login_as_staff
     report = MissingReport.create!(
       name: "鍵",
       lost_place: "教室",
@@ -207,7 +306,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should not delete a missing report when id does not match" do
-    post staff_login_url, params: { username: "test_staff", password: "password123" }
+    login_as_staff
 
     delete missing_report_url(999999)
 
@@ -234,7 +333,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to missing_report_registration_url
     assert_equal 1, DeletionRequest.count
 
-    post staff_login_url, params: { username: "test_staff", password: "password123" }
+    login_as_staff
     get handover_registration_url
 
     assert_response :success
@@ -242,10 +341,10 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "p", text: "申請者氏名: 山田 太郎"
   end
 
-  test "home shows 6 place buttons and filters by area and detail" do
-    LostItem.create!(name: "傘A", found_place: "1号館 101教室", status: "受け取り前", staff: @staff)
-    LostItem.create!(name: "傘B", found_place: "1号館 202教室", status: "受け取り前", staff: @staff)
-    LostItem.create!(name: "財布C", found_place: "食堂,familymart レジ前", status: "受け取り前", staff: @staff)
+  test "home shows 6 place buttons and filters by name, feature, status, area, detail, and escapes LIKE" do
+    create_lost_item!(name: "傘A", feature: "赤い持ち手", found_place: "1号館 101教室", status: "受け取り前")
+    create_lost_item!(name: "傘B", feature: "青い持ち手", found_place: "1号館 202教室", status: "受け取り済み", handed_over_at: 1.day.ago)
+    create_lost_item!(name: "財布C", feature: "黒い革", found_place: "食堂,familymart レジ前", status: "受け取り前")
 
     get root_url
     assert_response :success
@@ -265,6 +364,20 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h5", text: "傘A"
     assert_select "h5", text: "傘B", count: 0
+
+    get root_url, params: { name: "財布", feature: "黒い" }
+    assert_response :success
+    assert_select "h5", text: "財布C"
+    assert_select "h5", text: "傘A", count: 0
+
+    get root_url, params: { status: "受け取り済み" }
+    assert_response :success
+    assert_select "h5", text: "傘B"
+    assert_select "h5", text: "傘A", count: 0
+
+    get root_url, params: { name: "%" }
+    assert_response :success
+    assert_select "h5", count: 0
   end
 
   test "missing reports list shows 6 place buttons and filters by area and detail" do
@@ -319,5 +432,55 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     }
     assert_redirected_to missing_reports_url
     assert_equal "食堂,familymart", MissingReport.order(:id).last.lost_place
+  end
+
+  test "rejects invalid photo content type on lost item" do
+    login_as_staff
+    invalid_file = Rack::Test::UploadedFile.new(
+      StringIO.new("not an image"),
+      "text/plain",
+      original_filename: "sample.txt"
+    )
+
+    post lost_item_registration_url, params: {
+      lost_item: {
+        name: "ノート",
+        found_place_area: "1号館",
+        photo: invalid_file
+      }
+    }
+
+    assert_response :unprocessable_entity
+    assert_select "p[role='alert']", text: /JPEG、PNG、GIF、WebP形式/
+  end
+
+  test "automatically deletes handed over lost items after 30 days" do
+    expired_item = create_lost_item!(
+      name: "30日経過した傘",
+      found_place: "1号館",
+      status: "受け取り済み",
+      handed_over_at: 30.days.ago - 1.minute
+    )
+    recent_handed_over = create_lost_item!(
+      name: "29日経過した傘",
+      found_place: "1号館",
+      status: "受け取り済み",
+      handed_over_at: 29.days.ago
+    )
+    pending_item = create_lost_item!(
+      name: "未受け取りの傘",
+      found_place: "1号館",
+      status: "受け取り前"
+    )
+
+    get root_url
+    assert_response :success
+
+    assert_not LostItem.exists?(expired_item.id)
+    assert LostItem.exists?(recent_handed_over.id)
+    assert LostItem.exists?(pending_item.id)
+    assert_select "h5", text: "30日経過した傘", count: 0
+    assert_select "h5", text: "29日経過した傘"
+    assert_select "h5", text: "未受け取りの傘"
   end
 end

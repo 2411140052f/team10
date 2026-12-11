@@ -1,9 +1,22 @@
 class PagesController < ApplicationController
+  STAFF_LOGIN_GATE_PASSWORD = "abcd1234"
+
   before_action :require_staff, only: %i[lost_item_registration create_lost_item handover_registration update_lost_item_status destroy_missing_report]
+  before_action :require_staff_login_gate, only: %i[create_staff_session create_staff]
+  before_action :purge_expired_lost_items, only: %i[home handover_registration]
 
   def home
     @lost_items = LostItem.includes(photo_attachment: :blob).order(found_at: :desc, created_at: :desc)
 
+    if params[:name].present?
+      @lost_items = @lost_items.where("name LIKE ?", "%#{sanitize_like(params[:name])}%")
+    end
+    if params[:feature].present?
+      @lost_items = @lost_items.where("feature LIKE ?", "%#{sanitize_like(params[:feature])}%")
+    end
+    if params[:status].present? && %w[受け取り前 受け取り済み].include?(params[:status])
+      @lost_items = @lost_items.where(status: params[:status])
+    end
     if params[:found_at].present?
       begin
         date = Date.parse(params[:found_at])
@@ -18,19 +31,21 @@ class PagesController < ApplicationController
       combined: params[:found_place]
     )
     if @found_place_area.present?
-      @lost_items = @lost_items.where("found_place LIKE ?", "%#{@found_place_area}%")
-      @lost_items = @lost_items.where("found_place LIKE ?", "%#{@found_place_detail}%") if @found_place_detail.present?
+      @lost_items = @lost_items.where("found_place LIKE ?", "%#{sanitize_like(@found_place_area)}%")
+      @lost_items = @lost_items.where("found_place LIKE ?", "%#{sanitize_like(@found_place_detail)}%") if @found_place_detail.present?
     elsif params[:found_place].present?
-      @lost_items = @lost_items.where("found_place LIKE ?", "%#{params[:found_place]}%")
+      @lost_items = @lost_items.where("found_place LIKE ?", "%#{sanitize_like(params[:found_place])}%")
     end
-    @lost_items = @lost_items.where("category LIKE ?", "%#{params[:category]}%") if params[:category].present?
+    if params[:category].present?
+      @lost_items = @lost_items.where("category LIKE ?", "%#{sanitize_like(params[:category])}%")
+    end
     case params[:sort]
     when "place"
       @lost_items = @lost_items.reorder(found_place: :asc)
     when "category"
       @lost_items = @lost_items.reorder(category: :asc)
     else
-      @lost_items = @lost_items.reorder(found_at: :desc)
+      @lost_items = @lost_items.reorder(found_at: :desc, created_at: :desc)
     end
   end
 
@@ -38,7 +53,7 @@ class PagesController < ApplicationController
     @missing_reports = MissingReport.includes(photo_attachment: :blob).order(code: :asc)
 
     if params[:name].present?
-      @missing_reports = @missing_reports.where("name LIKE ?", "%#{params[:name]}%")
+      @missing_reports = @missing_reports.where("name LIKE ?", "%#{sanitize_like(params[:name])}%")
     end
     @lost_place_area, @lost_place_detail = extract_place_parts(
       area: params[:lost_place_area],
@@ -46,13 +61,13 @@ class PagesController < ApplicationController
       combined: params[:lost_place]
     )
     if @lost_place_area.present?
-      @missing_reports = @missing_reports.where("lost_place LIKE ?", "%#{@lost_place_area}%")
-      @missing_reports = @missing_reports.where("lost_place LIKE ?", "%#{@lost_place_detail}%") if @lost_place_detail.present?
+      @missing_reports = @missing_reports.where("lost_place LIKE ?", "%#{sanitize_like(@lost_place_area)}%")
+      @missing_reports = @missing_reports.where("lost_place LIKE ?", "%#{sanitize_like(@lost_place_detail)}%") if @lost_place_detail.present?
     elsif params[:lost_place].present?
-      @missing_reports = @missing_reports.where("lost_place LIKE ?", "%#{params[:lost_place]}%")
+      @missing_reports = @missing_reports.where("lost_place LIKE ?", "%#{sanitize_like(params[:lost_place])}%")
     end
     if params[:feature].present?
-      @missing_reports = @missing_reports.where("feature LIKE ?", "%#{params[:feature]}%")
+      @missing_reports = @missing_reports.where("feature LIKE ?", "%#{sanitize_like(params[:feature])}%")
     end
     if params[:lost_at].present?
       begin
@@ -68,10 +83,14 @@ class PagesController < ApplicationController
   end
 
   def missing_report_registration
+    @missing_report = MissingReport.new
+    @deletion_request = DeletionRequest.new
+    @deletion_code = params[:deletion_code]
   end
 
   def create_missing_report
     @missing_report = MissingReport.new(missing_report_params)
+    @deletion_request = DeletionRequest.new
 
     if @missing_report.save
       redirect_to missing_reports_path, notice: "捜索願を登録しました（ID: #{@missing_report.code}）"
@@ -82,7 +101,25 @@ class PagesController < ApplicationController
   end
 
   def staff_login
-    redirect_to lost_item_registration_path if current_staff
+    return redirect_to(lost_item_registration_path) if current_staff
+
+    @staff_login_unlocked = session[:staff_login_unlocked] == true
+    @new_staff = Staff.new
+  end
+
+  def verify_staff_login_gate
+    return redirect_to(lost_item_registration_path) if current_staff
+
+    input_password = params[:gate_password].to_s
+    if valid_gate_password?(input_password)
+      session[:staff_login_unlocked] = true
+      redirect_to staff_login_path, notice: "アクセス認証に成功しました。ログインまたは新規登録を行ってください。"
+    else
+      @staff_login_unlocked = false
+      @new_staff = Staff.new
+      flash.now[:alert] = "アクセスパスワードが正しくありません"
+      render :staff_login, status: :unprocessable_entity
+    end
   end
 
   def create_staff_session
@@ -92,19 +129,37 @@ class PagesController < ApplicationController
     if staff&.authenticate(params[:password])
       reset_session
       session[:staff_id] = staff.id
-      redirect_to lost_item_registration_path
+      redirect_to lost_item_registration_path, notice: "ログインしました"
     else
+      @staff_login_unlocked = true
+      @new_staff = Staff.new
       flash.now[:alert] = "ユーザー名またはパスワードが正しくありません"
+      render :staff_login, status: :unprocessable_entity
+    end
+  end
+
+  def create_staff
+    @new_staff = Staff.new(staff_params)
+    @new_staff.role = "staff"
+
+    if @new_staff.save
+      reset_session
+      session[:staff_id] = @new_staff.id
+      redirect_to lost_item_registration_path, notice: "職員アカウントを登録し、ログインしました"
+    else
+      @staff_login_unlocked = true
+      flash.now[:alert] = @new_staff.errors.full_messages.to_sentence
       render :staff_login, status: :unprocessable_entity
     end
   end
 
   def destroy_staff_session
     reset_session
-    redirect_to root_path, status: :see_other
+    redirect_to root_path, status: :see_other, notice: "ログアウトしました"
   end
 
   def lost_item_registration
+    @lost_item = LostItem.new
   end
 
   def create_lost_item
@@ -126,13 +181,20 @@ class PagesController < ApplicationController
   end
 
   def create_deletion_request
+    @missing_report = MissingReport.new
     code = params.dig(:deletion_request, :missing_report_code) ||
       params.dig(:deletion_request, :code) ||
       params[:missing_report_code] ||
       params[:code]
+    @deletion_code = code
 
     request_params = params[:deletion_request] || params
     request_params = ActionController::Parameters.new(request_params) unless request_params.respond_to?(:permit)
+
+    @deletion_request = DeletionRequest.new(
+      student_number: request_params[:student_number],
+      name: request_params[:name]
+    )
 
     unless code.to_s.match?(/\A[0-9]+\z/)
       flash.now[:alert] = "捜索願IDは数字で入力してください"
@@ -141,11 +203,7 @@ class PagesController < ApplicationController
     end
 
     report = MissingReport.find_by(code: code.to_i)
-    @deletion_request = DeletionRequest.new(
-      missing_report: report,
-      student_number: request_params[:student_number],
-      name: request_params[:name]
-    )
+    @deletion_request.missing_report = report
 
     if report && @deletion_request.save
       redirect_to missing_report_registration_path, notice: "削除申請を送信しました"
@@ -162,7 +220,13 @@ class PagesController < ApplicationController
   def update_lost_item_status
     lost_item = LostItem.find(params[:id])
 
-    if lost_item.update(status: "受け取り済み", handed_over_at: Time.current)
+    if params[:status] == "受け取り前"
+      if lost_item.update(status: "受け取り前", handed_over_at: nil)
+        redirect_to handover_registration_path, notice: "落とし物ID #{lost_item.id} を受け取り前に戻しました"
+      else
+        redirect_to handover_registration_path, alert: "ステータスを変更できませんでした"
+      end
+    elsif lost_item.update(status: "受け取り済み", handed_over_at: Time.current)
       redirect_to handover_registration_path, notice: "落とし物ID #{lost_item.id} を受け取り済みに変更しました"
     else
       redirect_to handover_registration_path, alert: "ステータスを変更できませんでした"
@@ -182,10 +246,41 @@ class PagesController < ApplicationController
 
   private
 
+  def purge_expired_lost_items
+    LostItem.purge_expired_handed_over!
+  end
+
+  def require_staff_login_gate
+    return if session[:staff_login_unlocked] == true
+
+    redirect_to staff_login_path, alert: "アクセスパスワードを入力してください"
+  end
+
+  def valid_gate_password?(input)
+    expected = STAFF_LOGIN_GATE_PASSWORD
+    return false unless input.bytesize == expected.bytesize
+
+    ActiveSupport::SecurityUtils.secure_compare(input, expected)
+  end
+
+  def staff_params
+    sp = params[:staff] || params
+    sp = ActionController::Parameters.new(sp) unless sp.respond_to?(:permit)
+    sp.permit(:username, :password, :password_confirmation)
+  end
+
   def lost_item_params
     item_params = params[:lost_item] || params
     item_params = ActionController::Parameters.new(item_params) unless item_params.respond_to?(:permit)
-    item_params.permit(:name, :found_place, :found_at, :feature, :category, :photo)
+    permitted = item_params.permit(:name, :found_place, :found_at, :feature, :category, :photo)
+
+    area = item_params[:found_place_area].to_s.strip
+    detail = item_params[:found_place_detail].to_s.strip
+    if area.present?
+      permitted[:found_place] = [area, detail].reject(&:blank?).join(" ")
+    end
+
+    permitted
   end
 
   def missing_report_params
@@ -211,5 +306,9 @@ class PagesController < ApplicationController
     else
       helpers.split_place(combined)
     end
+  end
+
+  def sanitize_like(value)
+    ActiveRecord::Base.sanitize_sql_like(value.to_s)
   end
 end

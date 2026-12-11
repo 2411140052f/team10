@@ -1,78 +1,109 @@
-<h1>捜索願一覧</h1>
-
-<nav>
-  <%= link_to "ホーム", root_path %> |
-  <%= link_to "捜索願一覧", missing_reports_path %> |
-  <%= link_to "職員ログイン", staff_login_path %>
-</nav>
-
-<p><%= link_to "捜索願を登録", missing_report_registration_path %></p>
-
-<% if flash[:notice] %>
-  <p role="status"><%= flash[:notice] %></p>
-<% end %>
-
-<%= form_with url: missing_reports_path, method: :get, data: { turbo: false } do %>
-  <label for="name">物の名前</label>
-  <input id="name" name="name" type="text" value="<%= params[:name] %>">
-
-  <div data-controller="place-selector" data-place-selector-auto-submit-value="true">
-    <label for="lost_place_detail">落とした場所</label>
-    <div class="d-flex flex-wrap gap-2 my-1">
-      <% place_areas.each do |area| %>
-        <% selected = @lost_place_area == area %>
-        <button type="button"
-                class="btn btn-sm <%= selected ? 'btn-primary' : 'btn-outline-secondary' %>"
-                data-place-selector-target="button"
-                data-place="<%= area %>"
-                data-action="click->place-selector#select"
-                aria-pressed="<%= selected %>">
-          <%= area %>
-        </button>
-      <% end %>
-    </div>
-    <input type="hidden" name="lost_place_area" value="<%= @lost_place_area %>" data-place-selector-target="areaInput">
-    <input type="hidden" name="lost_place" value="<%= [@lost_place_area, @lost_place_detail].reject(&:blank?).join(' ') %>" data-place-selector-target="combinedInput">
-    <input id="lost_place_detail"
-           name="lost_place_detail"
-           type="text"
-           value="<%= @lost_place_detail %>"
-           placeholder="場所を選択後に詳細を入力（任意）"
-           data-place-selector-target="detailInput"
-           data-action="input->place-selector#updateDetail"
-           <%= "disabled" if @lost_place_area.blank? %>>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1">捜索願一覧</h1>
+    <p class="text-muted small mb-0">学生から登録された捜索願を検索・確認できます。</p>
   </div>
-
-  <label for="lost_at">日時</label>
-  <input id="lost_at" name="lost_at" type="date" value="<%= params[:lost_at] %>">
-
-  <label for="feature">特徴</label>
-  <input id="feature" name="feature" type="text" value="<%= params[:feature] %>">
-
-  <label for="code">捜索願ID</label>
-  <input id="code" name="code" type="text" value="<%= params[:code] %>">
-
-  <button type="submit">検索</button>
-<% end %>
-
-<div>
-  <% @missing_reports.each do |missing_report| %>
-    <article>
-      <% if missing_report.photo.attached? %>
-        <%= image_tag missing_report.photo, alt: missing_report.name, width: 200 %>
-      <% end %>
-      <h2>捜索願ID: <%= missing_report.code %></h2>
-      <h3><%= missing_report.name %></h3>
-      <p>落とした場所: <%= missing_report.lost_place %></p>
-      <% if missing_report.lost_at %>
-        <p>落としたと思われる日時: <%= l(missing_report.lost_at, format: :long) %></p>
-      <% end %>
-      <% if missing_report.category.present? %>
-        <p>種類: <%= missing_report.category %></p>
-      <% end %>
-      <% if missing_report.feature.present? %>
-        <p>特徴: <%= missing_report.feature %></p>
-      <% end %>
-    </article>
-  <% end %>
+  <div class="d-flex gap-2">
+    <%= link_to "捜索願を登録", missing_report_registration_path, class: "btn btn-primary btn-sm" %>
+    <%= link_to "削除申請はこちら", missing_report_registration_path(anchor: "deletion-request"), class: "btn btn-outline-danger btn-sm" %>
+  </div>
 </div>
+
+<div class="card mb-4 shadow-sm border-0">
+  <div class="card-body">
+    <%= form_with url: missing_reports_path, method: :get, data: { turbo: false }, class: "row g-3 align-items-end" do %>
+      <div class="col-md-3">
+        <label for="name" class="form-label fw-semibold">物の名前</label>
+        <input id="name" name="name" type="text" value="<%= params[:name] %>" class="form-control">
+      </div>
+      <div class="col-md-3">
+        <label for="feature" class="form-label fw-semibold">特徴</label>
+        <input id="feature" name="feature" type="text" value="<%= params[:feature] %>" class="form-control">
+      </div>
+      <div class="col-md-2">
+        <label for="lost_at" class="form-label fw-semibold">日時</label>
+        <input id="lost_at" name="lost_at" type="date" value="<%= params[:lost_at] %>" class="form-control">
+      </div>
+      <div class="col-md-2">
+        <label for="code" class="form-label fw-semibold">捜索願ID</label>
+        <input id="code" name="code" type="text" value="<%= params[:code] %>" class="form-control">
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-grow-1">検索</button>
+        <%= link_to "リセット", missing_reports_path, class: "btn btn-outline-secondary" %>
+      </div>
+
+      <div class="col-12 border-top pt-3" data-controller="place-selector" data-place-selector-auto-submit-value="true">
+        <label for="lost_place_detail" class="form-label fw-semibold">落とした場所</label>
+        <div class="d-flex flex-wrap gap-2 mb-2 place-btn-group">
+          <% place_areas.each do |area| %>
+            <% selected = @lost_place_area == area %>
+            <button type="button"
+                    class="btn btn-sm <%= selected ? 'btn-primary' : 'btn-outline-secondary' %>"
+                    data-place-selector-target="button"
+                    data-place="<%= area %>"
+                    data-action="click->place-selector#select"
+                    aria-pressed="<%= selected %>">
+              <%= area %>
+            </button>
+          <% end %>
+        </div>
+        <input type="hidden" name="lost_place_area" value="<%= @lost_place_area %>" data-place-selector-target="areaInput">
+        <input type="hidden" name="lost_place" value="<%= [@lost_place_area, @lost_place_detail].reject(&:blank?).join(' ') %>" data-place-selector-target="combinedInput">
+        <input id="lost_place_detail"
+               name="lost_place_detail"
+               type="text"
+               value="<%= @lost_place_detail %>"
+               placeholder="場所ボタンを選択後に詳細を入力（任意）"
+               class="form-control"
+               data-place-selector-target="detailInput"
+               data-action="input->place-selector#updateDetail"
+               <%= "disabled" if @lost_place_area.blank? %>>
+      </div>
+    <% end %>
+  </div>
+</div>
+
+<% if @missing_reports.any? %>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+    <% @missing_reports.each do |missing_report| %>
+      <div class="col">
+        <article class="card h-100 shadow-sm border-0 item-card">
+          <% if missing_report.photo.attached? %>
+            <%= image_tag missing_report.photo, alt: missing_report.name, class: "card-img-top item-card-img" %>
+          <% else %>
+            <div class="card-img-top bg-secondary-subtle text-secondary d-flex align-items-center justify-content-center item-card-img">
+              <span class="fw-semibold">NO IMAGE</span>
+            </div>
+          <% end %>
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="badge bg-primary-subtle text-primary">捜索願ID: <%= missing_report.code %></span>
+              <%= link_to "削除申請", missing_report_registration_path(deletion_code: missing_report.code, anchor: "deletion-request"), class: "small text-danger text-decoration-none" %>
+            </div>
+            <h3 class="h5 fw-bold mt-1 mb-2"><%= missing_report.name %></h3>
+            <p class="card-text text-muted small mb-0">
+              <strong>落とした場所:</strong> <%= missing_report.lost_place %><br>
+              <% if missing_report.lost_at %>
+                <strong>落としたと思われる日時:</strong> <%= l(missing_report.lost_at, format: :long) %><br>
+              <% end %>
+              <% if missing_report.category.present? %>
+                <strong>種類:</strong> <%= missing_report.category %><br>
+              <% end %>
+              <% if missing_report.feature.present? %>
+                <strong>特徴:</strong> <%= missing_report.feature %><br>
+              <% end %>
+            </p>
+          </div>
+        </article>
+      </div>
+    <% end %>
+  </div>
+<% else %>
+  <div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5 text-muted">
+      <p class="mb-2">該当する捜索願は登録されていません。</p>
+      <%= link_to "捜索願を登録する", missing_report_registration_path, class: "btn btn-primary btn-sm" %>
+    </div>
+  </div>
+<% end %>

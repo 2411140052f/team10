@@ -1,4 +1,6 @@
 class MissingReport < ApplicationRecord
+  include PhotoValidatable
+
   has_one_attached :photo
   has_many :deletion_requests, dependent: :destroy
 
