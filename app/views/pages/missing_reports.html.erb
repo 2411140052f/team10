@@ -16,8 +16,32 @@
   <label for="name">物の名前</label>
   <input id="name" name="name" type="text" value="<%= params[:name] %>">
 
-  <label for="lost_place">落とした場所</label>
-  <input id="lost_place" name="lost_place" type="text" value="<%= params[:lost_place] %>">
+  <div data-controller="place-selector" data-place-selector-auto-submit-value="true">
+    <label for="lost_place_detail">落とした場所</label>
+    <div class="d-flex flex-wrap gap-2 my-1">
+      <% place_areas.each do |area| %>
+        <% selected = @lost_place_area == area %>
+        <button type="button"
+                class="btn btn-sm <%= selected ? 'btn-primary' : 'btn-outline-secondary' %>"
+                data-place-selector-target="button"
+                data-place="<%= area %>"
+                data-action="click->place-selector#select"
+                aria-pressed="<%= selected %>">
+          <%= area %>
+        </button>
+      <% end %>
+    </div>
+    <input type="hidden" name="lost_place_area" value="<%= @lost_place_area %>" data-place-selector-target="areaInput">
+    <input type="hidden" name="lost_place" value="<%= [@lost_place_area, @lost_place_detail].reject(&:blank?).join(' ') %>" data-place-selector-target="combinedInput">
+    <input id="lost_place_detail"
+           name="lost_place_detail"
+           type="text"
+           value="<%= @lost_place_detail %>"
+           placeholder="場所を選択後に詳細を入力（任意）"
+           data-place-selector-target="detailInput"
+           data-action="input->place-selector#updateDetail"
+           <%= "disabled" if @lost_place_area.blank? %>>
+  </div>
 
   <label for="lost_at">日時</label>
   <input id="lost_at" name="lost_at" type="date" value="<%= params[:lost_at] %>">

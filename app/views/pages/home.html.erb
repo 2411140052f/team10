@@ -17,15 +17,38 @@
         <input id="found_at" name="found_at" type="date" value="<%= params[:found_at] %>" class="form-control">
       </div>
       <div class="col-md-3">
-        <label for="found_place" class="form-label fw-bold">場所で絞り込み</label>
-        <input id="found_place" name="found_place" type="text" value="<%= params[:found_place] %>" class="form-control">
-      </div>
-      <div class="col-md-2">
         <label for="category" class="form-label fw-bold">種類で絞り込み</label>
         <input id="category" name="category" type="text" value="<%= params[:category] %>" class="form-control">
       </div>
-      <div class="col-md-1">
+      <div class="col-md-3">
         <button type="submit" class="btn btn-primary w-100">検索</button>
+      </div>
+      <div class="col-12" data-controller="place-selector" data-place-selector-auto-submit-value="true">
+        <label for="found_place_detail" class="form-label fw-bold">場所で絞り込み</label>
+        <div class="d-flex flex-wrap gap-2 mb-2">
+          <% place_areas.each do |area| %>
+            <% selected = @found_place_area == area %>
+            <button type="button"
+                    class="btn btn-sm <%= selected ? 'btn-primary' : 'btn-outline-secondary' %>"
+                    data-place-selector-target="button"
+                    data-place="<%= area %>"
+                    data-action="click->place-selector#select"
+                    aria-pressed="<%= selected %>">
+              <%= area %>
+            </button>
+          <% end %>
+        </div>
+        <input type="hidden" name="found_place_area" value="<%= @found_place_area %>" data-place-selector-target="areaInput">
+        <input type="hidden" name="found_place" value="<%= [@found_place_area, @found_place_detail].reject(&:blank?).join(' ') %>" data-place-selector-target="combinedInput">
+        <input id="found_place_detail"
+               name="found_place_detail"
+               type="text"
+               value="<%= @found_place_detail %>"
+               placeholder="場所を選択後に詳細を入力（任意）"
+               class="form-control"
+               data-place-selector-target="detailInput"
+               data-action="input->place-selector#updateDetail"
+               <%= "disabled" if @found_place_area.blank? %>>
       </div>
     <% end %>
   </div>
@@ -58,6 +81,9 @@
             <% end %>
             <% if lost_item.feature.present? %>
               <strong>特徴:</strong> <%= lost_item.feature %><br>
+            <% end %>
+            <% if lost_item.handed_over_at %>
+              <strong>受け渡し日時:</strong> <%= l(lost_item.handed_over_at, format: :short) %><br>
             <% end %>
           </p>
           <!-- ステータスバッジ -->

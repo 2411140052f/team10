@@ -21,9 +21,37 @@
     <%= form.label :name, "物の名前" %>
     <%= form.text_field :name, required: true, maxlength: 39 %>
   </div>
-  <div>
-    <%= form.label :lost_place, "落としたと思われる場所" %>
-    <%= form.text_field :lost_place, required: true %>
+  <% selected_lost_place_area, lost_place_detail = split_place((@missing_report || MissingReport.new).lost_place) %>
+  <div data-controller="place-selector" data-place-selector-auto-submit-value="false">
+    <%= form.label :lost_place_detail, "落としたと思われる場所" %>
+    <div class="d-flex flex-wrap gap-2 my-1">
+      <% place_areas.each do |area| %>
+        <% selected = selected_lost_place_area == area %>
+        <button type="button"
+                class="btn btn-sm <%= selected ? 'btn-primary' : 'btn-outline-secondary' %>"
+                data-place-selector-target="button"
+                data-place="<%= area %>"
+                data-action="click->place-selector#select"
+                aria-pressed="<%= selected %>">
+          <%= area %>
+        </button>
+      <% end %>
+    </div>
+    <input type="hidden"
+           name="missing_report[lost_place_area]"
+           value="<%= selected_lost_place_area %>"
+           data-place-selector-target="areaInput">
+    <%= form.hidden_field :lost_place,
+          value: [selected_lost_place_area, lost_place_detail].reject(&:blank?).join(" "),
+          data: { place_selector_target: "combinedInput" } %>
+    <input id="missing_report_lost_place_detail"
+           name="missing_report[lost_place_detail]"
+           type="text"
+           value="<%= lost_place_detail %>"
+           placeholder="場所を選択後に詳細を入力（任意）"
+           data-place-selector-target="detailInput"
+           data-action="input->place-selector#updateDetail"
+           <%= "disabled" if selected_lost_place_area.blank? %>>
   </div>
   <div>
     <%= form.label :lost_at, "落としたと思われる日時" %>
