@@ -258,7 +258,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "h3", text: "青いペンケース"
   end
 
-  test "should change a lost item status to handed over and revert to pending" do
+  test "should change a lost item status to handed over with recipient info and revert to pending" do
     login_as_staff
     lost_item = create_lost_item!(
       name: "赤い帽子",
@@ -269,25 +269,44 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     )
 
     patch lost_item_status_url(lost_item)
+    assert_redirected_to handover_registration_url
+    assert_equal "受け取り前", lost_item.reload.status
+    assert_nil lost_item.handed_over_at
+
+    patch lost_item_status_url(lost_item), params: {
+      recipient_student_number: "2026123456",
+      recipient_name: "佐藤 花子"
+    }
 
     assert_redirected_to handover_registration_url
     lost_item.reload
     assert_equal "受け取り済み", lost_item.status
     assert_not_nil lost_item.handed_over_at
+    assert_equal "2026123456", lost_item.recipient_student_number
+    assert_equal "佐藤 花子", lost_item.recipient_name
+    assert_equal @staff, lost_item.handed_over_by_staff
 
     get handover_registration_url
     assert_response :success
     assert_select "p", text: /受け渡し日時:/
+    assert_select "p", text: "受取人学籍番号: 2026123456"
+    assert_select "p", text: "受取人氏名: 佐藤 花子"
+    assert_select "p", text: "対応職員: test_staff"
 
     get root_url
     assert_response :success
     assert_select "strong", text: "受け渡し日時:"
+    assert_no_match(/2026123456/, response.body)
+    assert_no_match(/佐藤 花子/, response.body)
 
     patch lost_item_status_url(lost_item), params: { status: "受け取り前" }
     assert_redirected_to handover_registration_url
     lost_item.reload
     assert_equal "受け取り前", lost_item.status
     assert_nil lost_item.handed_over_at
+    assert_nil lost_item.recipient_student_number
+    assert_nil lost_item.recipient_name
+    assert_nil lost_item.handed_over_by_staff_id
   end
 
   test "should delete a matching missing report by id" do
@@ -343,7 +362,16 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
 
   test "home shows 6 place buttons and filters by name, feature, status, area, detail, and escapes LIKE" do
     create_lost_item!(name: "傘A", feature: "赤い持ち手", found_place: "1号館 101教室", status: "受け取り前")
-    create_lost_item!(name: "傘B", feature: "青い持ち手", found_place: "1号館 202教室", status: "受け取り済み", handed_over_at: 1.day.ago)
+    create_lost_item!(
+      name: "傘B",
+      feature: "青い持ち手",
+      found_place: "1号館 202教室",
+      status: "受け取り済み",
+      handed_over_at: 1.day.ago,
+      recipient_student_number: "1234567890",
+      recipient_name: "山田 太郎",
+      handed_over_by_staff: @staff
+    )
     create_lost_item!(name: "財布C", feature: "黒い革", found_place: "食堂,familymart レジ前", status: "受け取り前")
 
     get root_url
@@ -459,13 +487,19 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
       name: "30日経過した傘",
       found_place: "1号館",
       status: "受け取り済み",
-      handed_over_at: 30.days.ago - 1.minute
+      handed_over_at: 30.days.ago - 1.minute,
+      recipient_student_number: "1234567890",
+      recipient_name: "山田 太郎",
+      handed_over_by_staff: @staff
     )
     recent_handed_over = create_lost_item!(
       name: "29日経過した傘",
       found_place: "1号館",
       status: "受け取り済み",
-      handed_over_at: 29.days.ago
+      handed_over_at: 29.days.ago,
+      recipient_student_number: "1234567890",
+      recipient_name: "山田 太郎",
+      handed_over_by_staff: @staff
     )
     pending_item = create_lost_item!(
       name: "未受け取りの傘",
@@ -482,5 +516,50 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "h5", text: "30日経過した傘", count: 0
     assert_select "h5", text: "29日経過した傘"
     assert_select "h5", text: "未受け取りの傘"
+  end
+
+  test "automatically deletes missing reports after 120 days" do
+    expired_report = MissingReport.create!(name: "120日前の鍵", lost_place: "1号館")
+    expired_report.update_column(:created_at, 120.days.ago - 1.minute)
+
+    recent_report = MissingReport.create!(name: "119日前の鍵", lost_place: "1号館")
+    recent_report.update_column(:created_at, 119.days.ago)
+
+    get missing_reports_url
+    assert_response :success
+
+    assert_not MissingReport.exists?(expired_report.id)
+    assert MissingReport.exists?(recent_report.id)
+    assert_select "h3", text: "120日前の鍵", count: 0
+    assert_select "h3", text: "119日前の鍵"
+  end
+
+  test "notifies matching missing reports on lost item registration and shows them on handover page" do
+    report = MissingReport.create!(
+      name: "黒い折りたたみ傘",
+      lost_place: "2号館 203教室",
+      category: "傘",
+      feature: "赤いストラップ"
+    )
+
+    login_as_staff
+    post lost_item_registration_url, params: {
+      lost_item: {
+        name: "黒い折りたたみ傘",
+        found_place_area: "2号館",
+        found_place_detail: "203教室",
+        category: "傘",
+        feature: "赤いストラップ",
+        photo: sample_photo_upload
+      }
+    }
+
+    assert_redirected_to root_url
+    assert_match(/一致する可能性のある捜索願が1件あります/, flash[:notice])
+
+    get handover_registration_url
+    assert_response :success
+    assert_select "p", text: /一致する可能性のある捜索願（1件）/
+    assert_select "li", text: /ID: #{report.code}.*黒い折りたたみ傘/
   end
 end

@@ -14,6 +14,9 @@ ja:
         category: 種類
         status: ステータス
         handed_over_at: 受け渡し日時
+        recipient_student_number: 受取人学籍番号
+        recipient_name: 受取人氏名
+        handed_over_by_staff: 対応職員
         photo: 写真
       missing_report:
         code: 捜索願ID
