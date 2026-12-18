@@ -1,7 +1,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
   <div>
     <h1 class="h3 fw-bold mb-1">捜索願一覧</h1>
-    <p class="text-muted small mb-0">学生から登録された捜索願を検索・確認できます。</p>
+    <p class="text-muted small mb-0">学生から登録された捜索願を検索・確認できます。（登録から120日後に自動で削除されます）</p>
   </div>
   <div class="d-flex gap-2">
     <%= link_to "＋ 捜索願を登録", missing_report_registration_path, class: "btn btn-primary btn-sm" %>
@@ -70,12 +70,12 @@
   <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
     <% @missing_reports.each do |missing_report| %>
       <div class="col">
-        <article class="card h-100 shadow-sm border-0 bg-light">
+        <article class="card h-100 shadow-sm border-0 bg-light item-card">
           <!-- 写真部分 -->
           <% if missing_report.photo.attached? %>
-            <%= image_tag missing_report.photo, alt: missing_report.name, class: "card-img-top rounded-top", style: "height: 200px; object-fit: cover;" %>
+            <%= image_tag missing_report.photo, alt: missing_report.name, class: "card-img-top item-card-img" %>
           <% else %>
-            <div class="card-img-top bg-secondary text-white d-flex align-items-center justify-content-center rounded-top" style="height: 200px;">
+            <div class="card-img-top bg-secondary text-white d-flex align-items-center justify-content-center item-card-img">
               <span class="fs-5">NO IMAGE</span>
             </div>
           <% end %>
@@ -86,8 +86,8 @@
               <span class="badge bg-info text-dark">捜索願ID: <%= missing_report.code %></span>
               <%= link_to "削除申請", missing_report_registration_path(deletion_code: missing_report.code, anchor: "deletion-request"), class: "small text-danger text-decoration-none" %>
             </div>
-            <h5 class="card-title fw-bold text-dark"><%= missing_report.name %></h5>
-            <p class="card-text text-muted small mb-0">
+            <h3 class="h5 card-title fw-bold text-dark text-break"><%= missing_report.name %></h3>
+            <p class="card-text text-muted small mb-0 text-break">
               <strong>落とした場所:</strong> <%= missing_report.lost_place %><br>
               <% if missing_report.lost_at %>
                 <strong>落としたと思われる日時:</strong> <%= l(missing_report.lost_at, format: :long) %><br>
