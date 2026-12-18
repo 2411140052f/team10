@@ -1,54 +1,82 @@
-<h1>捜索願登録</h1>
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-bold mb-0">捜索願登録・削除申請</h2>
+  <%= link_to "捜索願一覧に戻る", missing_reports_path, class: "btn btn-outline-secondary btn-sm" %>
+</div>
 
-<nav>
-  <%= link_to "ホーム", root_path %> |
-  <%= link_to "捜索願一覧", missing_reports_path %>
-</nav>
+<div class="row g-4">
+  <!-- 左側：捜索願登録フォーム -->
+  <div class="col-lg-7">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-header bg-primary text-white fw-bold py-3">
+        新しい捜索願を登録
+      </div>
+      <div class="card-body p-4">
+        <%= form_with model: (@missing_report || MissingReport.new), url: missing_report_registration_path, method: :post do |form| %>
+          <div class="mb-3">
+            <%= form.label :photo, "写真", class: "form-label fw-bold" %>
+            <%= form.file_field :photo, accept: "image/*", class: "form-control" %>
+          </div>
 
-<% if flash[:alert] %>
-  <p role="alert"><%= flash[:alert] %></p>
-<% end %>
-<% if flash[:notice] %>
-  <p role="status"><%= flash[:notice] %></p>
-<% end %>
+          <div class="mb-3">
+            <%= form.label :name, "物の名前", class: "form-label fw-bold" %>
+            <%= form.text_field :name, required: true, maxlength: 39, class: "form-control", placeholder: "例：黒い折りたたみ傘" %>
+          </div>
 
-<%= form_with model: (@missing_report || MissingReport.new), url: missing_report_registration_path, method: :post do |form| %>
-  <div>
-    <%= form.label :photo, "写真" %>
-    <%= form.file_field :photo, accept: "image/*" %>
-  </div>
-  <div>
-    <%= form.label :name, "物の名前" %>
-    <%= form.text_field :name, required: true, maxlength: 39 %>
-  </div>
-  <div>
-    <%= form.label :lost_place, "落としたと思われる場所" %>
-    <%= form.text_field :lost_place, required: true %>
-  </div>
-  <div>
-    <%= form.label :lost_at, "落としたと思われる日時" %>
-    <%= form.datetime_local_field :lost_at %>
-  </div>
-  <div>
-    <%= form.label :feature, "特徴" %>
-    <%= form.text_area :feature, maxlength: 39 %>
-  </div>
-  <%= form.submit "登録" %>
-<% end %>
+          <div class="mb-3">
+            <%= form.label :lost_place, "落としたと思われる場所", class: "form-label fw-bold" %>
+            <%= form.text_field :lost_place, required: true, class: "form-control", placeholder: "例：講義棟2階 201教室" %>
+          </div>
 
-<h2>削除申請</h2>
-<%= form_with model: DeletionRequest.new, url: deletion_requests_path, method: :post do |form| %>
-  <div>
-    <%= form.label :missing_report_code, "捜索願ID" %>
-    <%= form.text_field :missing_report_code, inputmode: "numeric", pattern: "[0-9]*", required: true %>
+          <div class="mb-3">
+            <%= form.label :lost_at, "落としたと思われる日時", class: "form-label fw-bold" %>
+            <%= form.datetime_local_field :lost_at, class: "form-control" %>
+          </div>
+
+          <div class="mb-4">
+            <%= form.label :feature, "特徴", class: "form-label fw-bold" %>
+            <%= form.text_area :feature, maxlength: 39, rows: 3, class: "form-control", placeholder: "色やブランド、目印など（39文字以内）" %>
+          </div>
+
+          <div class="d-grid">
+            <%= form.submit "登録する", class: "btn btn-primary btn-lg" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
   </div>
-  <div>
-    <%= form.label :student_number, "申請者の学籍番号" %>
-    <%= form.text_field :student_number, required: true, inputmode: "numeric", pattern: "[0-9]{10}", maxlength: 10 %>
+
+  <!-- 右側：削除申請フォーム -->
+  <div class="col-lg-5">
+    <div class="card shadow-sm border-0 bg-light">
+      <div class="card-header bg-danger text-white fw-bold py-3">
+        削除申請（見つかった場合など）
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small mb-3">
+          登録した捜索願を削除したい場合は、一覧画面に表示されている<strong>捜索願ID</strong>と申請者情報を入力してください。
+        </p>
+
+        <%= form_with model: DeletionRequest.new, url: deletion_requests_path, method: :post do |form| %>
+          <div class="mb-3">
+            <%= form.label :missing_report_code, "捜索願ID", class: "form-label fw-bold" %>
+            <%= form.text_field :missing_report_code, inputmode: "numeric", pattern: "[0-9]*", required: true, class: "form-control", placeholder: "数字のみで入力" %>
+          </div>
+
+          <div class="mb-3">
+            <%= form.label :student_number, "申請者の学籍番号", class: "form-label fw-bold" %>
+            <%= form.text_field :student_number, required: true, inputmode: "numeric", pattern: "[0-9]{10}", maxlength: 10, class: "form-control", placeholder: "10桁の数字" %>
+          </div>
+
+          <div class="mb-4">
+            <%= form.label :name, "申請者の氏名", class: "form-label fw-bold" %>
+            <%= form.text_field :name, required: true, class: "form-control", placeholder: "例：山田 太郎" %>
+          </div>
+
+          <div class="d-grid">
+            <%= form.submit "削除申請を送る", class: "btn btn-outline-danger" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
   </div>
-  <div>
-    <%= form.label :name, "申請者の氏名" %>
-    <%= form.text_field :name, required: true %>
-  </div>
-  <%= form.submit "削除申請" %>
-<% end %>
+</div>

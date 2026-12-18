@@ -1,53 +1,118 @@
-<h1>受け渡し登録</h1>
-
-<nav>
-  <%= link_to "ホーム", root_path %> |
-  <%= link_to "捜索願一覧", missing_reports_path %> |
-  <%= link_to "職員ログイン", staff_login_path %> |
-  <%= link_to "忘れ物登録", lost_item_registration_path %>
-</nav>
-<%= button_to "ログアウト", logout_path, method: :delete %>
-
-<% if flash[:notice] %>
-  <p role="status"><%= flash[:notice] %></p>
-<% end %>
-<% if flash[:alert] %>
-  <p role="alert"><%= flash[:alert] %></p>
-<% end %>
-
-<h2>落とし物ステータス変更</h2>
-<div>
-  <% @lost_items.each do |lost_item| %>
-    <article>
-      <p>落とし物ID: <%= lost_item.id %></p>
-      <p>物の名前: <%= lost_item.name %></p>
-      <p>状態: <%= lost_item.status %></p>
-      <% if lost_item.status != "受け取り済み" %>
-        <%= button_to "受け取り済みに変更",
-              lost_item_status_path(lost_item),
-              method: :patch %>
-      <% end %>
-    </article>
-  <% end %>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <h2 class="fw-bold mb-0">受け渡し登録（職員管理）</h2>
+  <div class="d-flex gap-2">
+    <%= link_to "＋ 忘れ物登録", lost_item_registration_path, class: "btn btn-primary btn-sm" %>
+    <%= button_to "ログアウト", logout_path, method: :delete, class: "btn btn-outline-secondary btn-sm" %>
+  </div>
 </div>
 
-<h2>捜索願削除</h2>
-<%= form_with url: missing_reports_path, method: :delete, data: { turbo: false } do %>
-  <div>
-    <label for="missing_report_code">捜索願ID</label>
-    <input id="missing_report_code" name="code" type="number" min="1" required>
+<!-- 1. 落とし物ステータス変更 -->
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-header bg-primary text-white fw-bold py-3">
+    落とし物ステータス変更
   </div>
-  <button type="submit">削除</button>
-<% end %>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">ID</th>
+            <th>物の名前</th>
+            <th>状態</th>
+            <th class="text-end pe-4">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @lost_items.each do |lost_item| %>
+            <tr>
+              <td class="ps-4 text-muted fw-bold">#<%= lost_item.id %></td>
+              <td class="fw-bold"><%= lost_item.name %></td>
+              <td>
+                <span class="badge <%= lost_item.status == '受け取り済み' ? 'bg-success' : 'bg-warning text-dark' %> px-2 py-1">
+                  <%= lost_item.status %>
+                </span>
+              </td>
+              <td class="text-end pe-4">
+                <% if lost_item.status != "受け取り済み" %>
+                  <%= button_to "受け取り済みに変更",
+                        lost_item_status_path(lost_item),
+                        method: :patch,
+                        class: "btn btn-success btn-sm" %>
+                <% else %>
+                  <span class="text-muted small">対応完了</span>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 
-<h2>捜索願削除申請一覧</h2>
-<div>
-  <% @deletion_requests.each do |deletion_request| %>
-    <article>
-      <p>捜索願ID: <%= deletion_request.missing_report.code %></p>
-      <p>申請者学籍番号: <%= deletion_request.student_number %></p>
-      <p>申請者氏名: <%= deletion_request.name %></p>
-      <p>申請日時: <%= l(deletion_request.created_at, format: :long) %></p>
-    </article>
-  <% end %>
+<!-- 2. 捜索願削除 & 削除申請一覧 -->
+<div class="row g-4">
+  <!-- 左側：捜索願削除フォーム -->
+  <div class="col-lg-4">
+    <div class="card shadow-sm border-0 bg-light h-100">
+      <div class="card-header bg-danger text-white fw-bold py-3">
+        捜索願削除
+      </div>
+      <div class="card-body p-4">
+        <p class="text-muted small mb-3">
+          右の一覧や捜索願一覧で確認した<strong>捜索願ID</strong>を入力して削除します。
+        </p>
+        <%= form_with url: missing_reports_path, method: :delete, data: { turbo: false } do %>
+          <div class="mb-3">
+            <label for="missing_report_code" class="form-label fw-bold">捜索願ID</label>
+            <input id="missing_report_code" name="code" type="number" min="1" required class="form-control" placeholder="例：12">
+          </div>
+          <div class="d-grid">
+            <button type="submit" class="btn btn-danger">削除する</button>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右側：捜索願削除申請一覧 -->
+  <div class="col-lg-8">
+    <div class="card shadow-sm border-0 h-100">
+      <div class="card-header bg-dark text-white fw-bold py-3">
+        捜索願削除申請一覧
+      </div>
+      <div class="card-body p-0">
+        <% if @deletion_requests.any? %>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th class="ps-4">捜索願ID</th>
+                  <th>申請者学籍番号</th>
+                  <th>申請者氏名</th>
+                  <th class="pe-4">申請日時</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% @deletion_requests.each do |deletion_request| %>
+                  <tr>
+                    <td class="ps-4">
+                      <span class="badge bg-info text-dark">ID: <%= deletion_request.missing_report.code %></span>
+                    </td>
+                    <td><%= deletion_request.student_number %></td>
+                    <td class="fw-bold"><%= deletion_request.name %></td>
+                    <td class="pe-4 text-muted small"><%= l(deletion_request.created_at, format: :short) %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        <% else %>
+          <div class="p-4 text-center text-muted">
+            現在、削除申請はありません。
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </div>
 </div>
