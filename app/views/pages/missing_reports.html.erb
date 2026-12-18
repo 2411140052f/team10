@@ -1,32 +1,33 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
   <div>
     <h1 class="h3 fw-bold mb-1">捜索願一覧</h1>
-    <p class="text-muted small mb-0">学生から登録された捜索願を検索・確認できます。</p>
+    <p class="text-muted small mb-0">学生から登録された捜索願を検索・確認できます。（登録から120日後に自動で削除されます）</p>
   </div>
   <div class="d-flex gap-2">
-    <%= link_to "捜索願を登録", missing_report_registration_path, class: "btn btn-primary btn-sm" %>
+    <%= link_to "＋ 捜索願を登録", missing_report_registration_path, class: "btn btn-primary btn-sm" %>
     <%= link_to "削除申請はこちら", missing_report_registration_path(anchor: "deletion-request"), class: "btn btn-outline-danger btn-sm" %>
   </div>
 </div>
 
-<div class="card mb-4 shadow-sm border-0">
+<!-- 検索・絞り込みフォーム -->
+<div class="card mb-4 shadow-sm border-0 bg-light">
   <div class="card-body">
     <%= form_with url: missing_reports_path, method: :get, data: { turbo: false }, class: "row g-3 align-items-end" do %>
       <div class="col-md-3">
-        <label for="name" class="form-label fw-semibold">物の名前</label>
-        <input id="name" name="name" type="text" value="<%= params[:name] %>" class="form-control">
+        <label for="name" class="form-label fw-bold">物の名前</label>
+        <input id="name" name="name" type="text" value="<%= params[:name] %>" class="form-control" placeholder="名前で検索">
       </div>
       <div class="col-md-3">
-        <label for="feature" class="form-label fw-semibold">特徴</label>
-        <input id="feature" name="feature" type="text" value="<%= params[:feature] %>" class="form-control">
+        <label for="feature" class="form-label fw-bold">特徴</label>
+        <input id="feature" name="feature" type="text" value="<%= params[:feature] %>" class="form-control" placeholder="特徴">
       </div>
       <div class="col-md-2">
-        <label for="lost_at" class="form-label fw-semibold">日時</label>
+        <label for="lost_at" class="form-label fw-bold">日時</label>
         <input id="lost_at" name="lost_at" type="date" value="<%= params[:lost_at] %>" class="form-control">
       </div>
       <div class="col-md-2">
-        <label for="code" class="form-label fw-semibold">捜索願ID</label>
-        <input id="code" name="code" type="text" value="<%= params[:code] %>" class="form-control">
+        <label for="code" class="form-label fw-bold">捜索願ID</label>
+        <input id="code" name="code" type="text" value="<%= params[:code] %>" class="form-control" placeholder="ID">
       </div>
       <div class="col-md-2 d-flex gap-2">
         <button type="submit" class="btn btn-primary flex-grow-1">検索</button>
@@ -34,7 +35,7 @@
       </div>
 
       <div class="col-12 border-top pt-3" data-controller="place-selector" data-place-selector-auto-submit-value="true">
-        <label for="lost_place_detail" class="form-label fw-semibold">落とした場所</label>
+        <label for="lost_place_detail" class="form-label fw-bold">落とした場所</label>
         <div class="d-flex flex-wrap gap-2 mb-2 place-btn-group">
           <% place_areas.each do |area| %>
             <% selected = @lost_place_area == area %>
@@ -64,25 +65,29 @@
   </div>
 </div>
 
+<!-- カード型デザインのグリッド -->
 <% if @missing_reports.any? %>
   <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
     <% @missing_reports.each do |missing_report| %>
       <div class="col">
-        <article class="card h-100 shadow-sm border-0 item-card">
+        <article class="card h-100 shadow-sm border-0 bg-light item-card">
+          <!-- 写真部分 -->
           <% if missing_report.photo.attached? %>
             <%= image_tag missing_report.photo, alt: missing_report.name, class: "card-img-top item-card-img" %>
           <% else %>
-            <div class="card-img-top bg-secondary-subtle text-secondary d-flex align-items-center justify-content-center item-card-img">
-              <span class="fw-semibold">NO IMAGE</span>
+            <div class="card-img-top bg-secondary text-white d-flex align-items-center justify-content-center item-card-img">
+              <span class="fs-5">NO IMAGE</span>
             </div>
           <% end %>
+
+          <!-- テキスト部分 -->
           <div class="card-body d-flex flex-column">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <span class="badge bg-primary-subtle text-primary">捜索願ID: <%= missing_report.code %></span>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="badge bg-info text-dark">捜索願ID: <%= missing_report.code %></span>
               <%= link_to "削除申請", missing_report_registration_path(deletion_code: missing_report.code, anchor: "deletion-request"), class: "small text-danger text-decoration-none" %>
             </div>
-            <h3 class="h5 fw-bold mt-1 mb-2"><%= missing_report.name %></h3>
-            <p class="card-text text-muted small mb-0">
+            <h3 class="h5 card-title fw-bold text-dark text-break"><%= missing_report.name %></h3>
+            <p class="card-text text-muted small mb-0 text-break">
               <strong>落とした場所:</strong> <%= missing_report.lost_place %><br>
               <% if missing_report.lost_at %>
                 <strong>落としたと思われる日時:</strong> <%= l(missing_report.lost_at, format: :long) %><br>

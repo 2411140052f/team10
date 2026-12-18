@@ -1,14 +1,21 @@
-<div class="mb-4">
-  <h1 class="h3 fw-bold mb-1">受け渡し登録・管理</h1>
-  <p class="text-muted small mb-0">落とし物の受け取り状況更新および捜索願の削除を行います。（受け取り済みにした落とし物は30日後に自動で削除されます）</p>
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1">受け渡し登録・管理</h1>
+    <p class="text-muted small mb-0">落とし物の受け取り状況更新および捜索願の削除を行います。（受け取り済みにした落とし物は30日後に自動で削除されます）</p>
+  </div>
+  <div class="d-flex gap-2">
+    <%= link_to "＋ 忘れ物登録", lost_item_registration_path, class: "btn btn-primary btn-sm" %>
+    <%= button_to "ログアウト", logout_path, method: :delete, class: "btn btn-outline-secondary btn-sm" %>
+  </div>
 </div>
 
 <div class="row g-4">
+  <!-- 左側：落とし物ステータス管理 -->
   <div class="col-lg-7">
     <div class="card shadow-sm border-0">
-      <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+      <div class="card-header bg-primary text-white py-3 d-flex justify-content-between align-items-center">
         <h2 class="h5 fw-bold mb-0">落とし物ステータス管理</h2>
-        <span class="badge bg-secondary"><%= @lost_items.size %>件</span>
+        <span class="badge bg-light text-primary"><%= @lost_items.size %>件</span>
       </div>
       <div class="card-body">
         <% if @lost_items.any? %>
@@ -17,11 +24,11 @@
               <article class="border rounded p-3 bg-body-tertiary">
                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                   <div>
-                    <span class="text-muted small">落とし物ID: <%= lost_item.id %></span>
+                    <span class="text-muted small">落とし物ID: #<%= lost_item.id %></span>
                     <h3 class="h6 fw-bold mb-1"><%= lost_item.name %></h3>
                     <p class="text-muted small mb-0">場所: <%= lost_item.found_place %></p>
                   </div>
-                  <span class="badge <%= lost_item.status == '受け取り済み' ? 'bg-success' : 'bg-warning text-dark' %>">
+                  <span class="badge <%= lost_item.status == '受け取り済み' ? 'bg-success' : 'bg-warning text-dark' %> px-2 py-1">
                     <%= lost_item.status %>
                   </span>
                 </div>
@@ -55,9 +62,10 @@
     </div>
   </div>
 
+  <!-- 右側：捜索願削除申請一覧 & ID指定削除 -->
   <div class="col-lg-5 vstack gap-4">
     <div class="card shadow-sm border-0">
-      <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+      <div class="card-header bg-dark text-white py-3 d-flex justify-content-between align-items-center">
         <h2 class="h5 fw-bold mb-0">捜索願削除申請一覧</h2>
         <span class="badge bg-danger"><%= @deletion_requests.size %>件</span>
       </div>
@@ -67,7 +75,7 @@
             <% @deletion_requests.each do |deletion_request| %>
               <article class="border rounded p-3 bg-body-tertiary">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                  <span class="badge bg-primary-subtle text-primary">捜索願ID: <%= deletion_request.missing_report.code %></span>
+                  <span class="badge bg-info text-dark">捜索願ID: <%= deletion_request.missing_report.code %></span>
                   <span class="small text-muted"><%= l(deletion_request.created_at, format: :short) %></span>
                 </div>
                 <p class="small mb-1">対象物: <strong><%= deletion_request.missing_report.name %></strong></p>
@@ -87,14 +95,14 @@
       </div>
     </div>
 
-    <div class="card shadow-sm border-0">
-      <div class="card-header bg-white border-bottom py-3">
+    <div class="card shadow-sm border-0 bg-light">
+      <div class="card-header bg-danger text-white py-3">
         <h2 class="h5 fw-bold mb-0">捜索願IDを指定して削除</h2>
       </div>
       <div class="card-body">
         <%= form_with url: missing_reports_path, method: :delete, data: { turbo: false }, class: "d-flex gap-2 align-items-end" do %>
           <div class="flex-grow-1">
-            <label for="missing_report_code" class="form-label fw-semibold">捜索願ID</label>
+            <label for="missing_report_code" class="form-label fw-bold">捜索願ID</label>
             <input id="missing_report_code" name="code" type="number" min="1" required placeholder="例: 1" class="form-control">
           </div>
           <button type="submit" class="btn btn-outline-danger" onclick="return confirm('指定した捜索願IDを削除しますか？')">削除</button>
