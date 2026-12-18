@@ -34,24 +34,74 @@
                 </div>
 
                 <% if lost_item.handed_over_at %>
-                  <p class="small text-muted mb-2">受け渡し日時: <%= l(lost_item.handed_over_at, format: :long) %></p>
+                  <p class="small text-muted mb-1">受け渡し日時: <%= l(lost_item.handed_over_at, format: :long) %></p>
+                <% end %>
+                <% if lost_item.handed_over? %>
+                  <% if lost_item.recipient_student_number.present? %>
+                    <p class="small text-muted mb-1">受取人学籍番号: <%= lost_item.recipient_student_number %></p>
+                  <% end %>
+                  <% if lost_item.recipient_name.present? %>
+                    <p class="small text-muted mb-1">受取人氏名: <%= lost_item.recipient_name %></p>
+                  <% end %>
+                  <% if lost_item.handed_over_by_staff %>
+                    <p class="small text-muted mb-2">対応職員: <%= lost_item.handed_over_by_staff.username %></p>
+                  <% end %>
                 <% end %>
 
-                <div class="d-flex gap-2">
-                  <% if lost_item.status != "受け取り済み" %>
-                    <%= button_to "受け取り済みに変更",
-                          lost_item_status_path(lost_item),
-                          method: :patch,
-                          data: { turbo_confirm: "落とし物ID #{lost_item.id}（#{lost_item.name}）を受け取り済みに変更しますか？" },
-                          class: "btn btn-success btn-sm" %>
-                  <% else %>
+                <% if lost_item.status != "受け取り済み" %>
+                  <%= form_with url: lost_item_status_path(lost_item), method: :patch, data: { turbo: false }, class: "row g-2 align-items-end mt-1" do %>
+                    <div class="col-sm-5">
+                      <label for="recipient_student_number_<%= lost_item.id %>" class="form-label small fw-semibold mb-1">受取人学籍番号</label>
+                      <input id="recipient_student_number_<%= lost_item.id %>"
+                             name="recipient_student_number"
+                             type="text"
+                             required
+                             inputmode="numeric"
+                             pattern="[0-9]{10}"
+                             maxlength="10"
+                             placeholder="半角数字10桁"
+                             class="form-control form-control-sm">
+                    </div>
+                    <div class="col-sm-4">
+                      <label for="recipient_name_<%= lost_item.id %>" class="form-label small fw-semibold mb-1">受取人氏名</label>
+                      <input id="recipient_name_<%= lost_item.id %>"
+                             name="recipient_name"
+                             type="text"
+                             required
+                             placeholder="受取人の氏名"
+                             class="form-control form-control-sm">
+                    </div>
+                    <div class="col-sm-3">
+                      <button type="submit"
+                              class="btn btn-success btn-sm w-100"
+                              onclick="return confirm('落とし物ID <%= lost_item.id %> を受け取り済みに変更しますか？')">
+                        受け取り済みに変更
+                      </button>
+                    </div>
+                  <% end %>
+
+                  <% matched_reports = @matching_reports_by_item[lost_item.id] || [] %>
+                  <% if matched_reports.any? %>
+                    <div class="mt-3 pt-2 border-top">
+                      <p class="small fw-semibold text-primary mb-2">一致する可能性のある捜索願（<%= matched_reports.size %>件）</p>
+                      <ul class="list-unstyled small mb-0 vstack gap-1">
+                        <% matched_reports.each do |report| %>
+                          <li class="bg-white border rounded px-2 py-1">
+                            <strong>ID: <%= report.code %></strong> / <%= report.name %>（場所: <%= report.lost_place %><% if report.feature.present? %> / 特徴: <%= report.feature %><% end %>）
+                          </li>
+                        <% end %>
+                      </ul>
+                    </div>
+                  <% end %>
+                <% else %>
+                  <div class="d-flex gap-2">
                     <%= button_to "受け取り前に戻す",
                           lost_item_status_path(lost_item, status: "受け取り前"),
                           method: :patch,
                           data: { turbo_confirm: "落とし物ID #{lost_item.id}（#{lost_item.name}）を受け取り前に戻しますか？" },
                           class: "btn btn-outline-secondary btn-sm" %>
-                  <% end %>
-                </div>
+                  </div>
+                <% end %>
               </article>
             <% end %>
           </div>

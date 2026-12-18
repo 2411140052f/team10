@@ -4,6 +4,7 @@ class PagesController < ApplicationController
   before_action :require_staff, only: %i[lost_item_registration create_lost_item handover_registration update_lost_item_status destroy_missing_report]
   before_action :require_staff_login_gate, only: %i[create_staff_session create_staff]
   before_action :purge_expired_lost_items, only: %i[home handover_registration]
+  before_action :purge_expired_missing_reports, only: %i[missing_reports handover_registration create_lost_item]
 
   def home
     @lost_items = LostItem.includes(photo_attachment: :blob).order(found_at: :desc, created_at: :desc)
@@ -168,7 +169,13 @@ class PagesController < ApplicationController
     @lost_item.status = "受け取り前"
 
     if @lost_item.save
-      redirect_to root_path, notice: "忘れ物を登録しました"
+      matches = @lost_item.matching_missing_reports
+      notice_message = if matches.any?
+        "忘れ物を登録しました（一致する可能性のある捜索願が#{matches.size}件あります。受け渡し登録画面で確認できます）"
+      else
+        "忘れ物を登録しました"
+      end
+      redirect_to root_path, notice: notice_message
     else
       flash.now[:alert] = @lost_item.errors.full_messages.to_sentence
       render :lost_item_registration, status: :unprocessable_entity
@@ -176,8 +183,12 @@ class PagesController < ApplicationController
   end
 
   def handover_registration
-    @lost_items = LostItem.includes(photo_attachment: :blob).order(created_at: :desc)
+    @lost_items = LostItem.includes(:handed_over_by_staff, photo_attachment: :blob).order(created_at: :desc)
     @deletion_requests = DeletionRequest.includes(:missing_report).order(created_at: :desc)
+    all_reports = MissingReport.order(created_at: :desc).to_a
+    @matching_reports_by_item = @lost_items.each_with_object({}) do |item, hash|
+      hash[item.id] = item.handed_over? ? [] : item.matching_missing_reports(all_reports)
+    end
   end
 
   def create_deletion_request
@@ -221,15 +232,27 @@ class PagesController < ApplicationController
     lost_item = LostItem.find(params[:id])
 
     if params[:status] == "受け取り前"
-      if lost_item.update(status: "受け取り前", handed_over_at: nil)
+      if lost_item.update(
+        status: "受け取り前",
+        handed_over_at: nil,
+        recipient_student_number: nil,
+        recipient_name: nil,
+        handed_over_by_staff: nil
+      )
         redirect_to handover_registration_path, notice: "落とし物ID #{lost_item.id} を受け取り前に戻しました"
       else
-        redirect_to handover_registration_path, alert: "ステータスを変更できませんでした"
+        redirect_to handover_registration_path, alert: lost_item.errors.full_messages.to_sentence
       end
-    elsif lost_item.update(status: "受け取り済み", handed_over_at: Time.current)
+    elsif lost_item.update(
+      status: "受け取り済み",
+      handed_over_at: Time.current,
+      recipient_student_number: params[:recipient_student_number].to_s.strip,
+      recipient_name: params[:recipient_name].to_s.strip,
+      handed_over_by_staff: current_staff
+    )
       redirect_to handover_registration_path, notice: "落とし物ID #{lost_item.id} を受け取り済みに変更しました"
     else
-      redirect_to handover_registration_path, alert: "ステータスを変更できませんでした"
+      redirect_to handover_registration_path, alert: lost_item.errors.full_messages.to_sentence
     end
   end
 
@@ -248,6 +271,10 @@ class PagesController < ApplicationController
 
   def purge_expired_lost_items
     LostItem.purge_expired_handed_over!
+  end
+
+  def purge_expired_missing_reports
+    MissingReport.purge_expired!
   end
 
   def require_staff_login_gate
