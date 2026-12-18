@@ -1,5 +1,8 @@
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-  <h2 class="fw-bold mb-0">忘れ物登録</h2>
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-2">
+  <div>
+    <h1 class="h3 fw-bold mb-1">忘れ物登録</h1>
+    <p class="text-muted small mb-0">届けられた忘れ物の情報を登録します。</p>
+  </div>
   <div class="d-flex gap-2">
     <%= link_to "受け渡し登録へ戻る", handover_registration_path, class: "btn btn-outline-secondary btn-sm" %>
     <%= button_to "ログアウト", logout_path, method: :delete, class: "btn btn-outline-secondary btn-sm" %>
@@ -13,41 +16,78 @@
         新しい忘れ物を登録
       </div>
       <div class="card-body p-4 p-md-5">
-        <%= form_with model: LostItem.new, url: lost_item_registration_path, method: :post do |form| %>
-          <div class="mb-3">
-            <%= form.label :photo, "写真（任意）", class: "form-label fw-bold" %>
-            <%= form.file_field :photo, accept: "image/*", class: "form-control" %>
+        <% item_model = @lost_item || LostItem.new %>
+        <% selected_found_place_area, found_place_detail = split_place(item_model.found_place) %>
+        <%= form_with model: item_model, url: lost_item_registration_path, method: :post, class: "vstack gap-3" do |form| %>
+          <div>
+            <%= form.label :photo, "写真", class: "form-label fw-bold" %>
+            <span class="badge bg-danger ms-1">必須</span>
+            <%= form.file_field :photo, accept: "image/jpeg,image/png,image/gif,image/webp", required: true, class: "form-control" %>
+            <div class="form-text">JPEG・PNG・GIF・WebP形式（5MB以下）</div>
           </div>
 
-          <div class="mb-3">
+          <div>
             <%= form.label :name, "物の名前", class: "form-label fw-bold" %>
-            <%= form.text_field :name, required: true, class: "form-control", placeholder: "例：黒い長傘" %>
+            <span class="badge bg-danger ms-1">必須</span>
+            <%= form.text_field :name, required: true, placeholder: "例: 黒い傘", class: "form-control" %>
           </div>
 
-          <div class="row g-3 mb-3">
-            <div class="col-md-6">
-              <%= form.label :found_place, "拾った場所", class: "form-label fw-bold" %>
-              <%= form.text_field :found_place, required: true, class: "form-control", placeholder: "例：学生食堂" %>
+          <div data-controller="place-selector"
+               data-place-selector-auto-submit-value="false"
+               data-place-selector-required-value="true">
+            <%= form.label :found_place_detail, "拾得場所", class: "form-label fw-bold" %>
+            <span class="badge bg-danger ms-1">必須</span>
+            <div class="d-flex flex-wrap gap-2 mb-2 place-btn-group">
+              <% place_areas.each do |area| %>
+                <% selected = selected_found_place_area == area %>
+                <button type="button"
+                        class="btn btn-sm <%= selected ? 'btn-primary' : 'btn-outline-secondary' %>"
+                        data-place-selector-target="button"
+                        data-place="<%= area %>"
+                        data-action="click->place-selector#select"
+                        aria-pressed="<%= selected %>">
+                  <%= area %>
+                </button>
+              <% end %>
             </div>
-
-            <div class="col-md-6">
-              <%= form.label :found_at, "拾った日時", class: "form-label fw-bold" %>
-              <%= form.datetime_local_field :found_at, class: "form-control" %>
-            </div>
+            <p class="text-danger small mb-2 d-none" data-place-selector-target="errorMessage">
+              場所のエリアボタンを1つ選択してください。
+            </p>
+            <input type="hidden"
+                   name="lost_item[found_place_area]"
+                   value="<%= selected_found_place_area %>"
+                   data-place-selector-target="areaInput">
+            <%= form.hidden_field :found_place,
+                  value: [selected_found_place_area, found_place_detail].reject(&:blank?).join(" "),
+                  data: { place_selector_target: "combinedInput" } %>
+            <input id="lost_item_found_place_detail"
+                   name="lost_item[found_place_detail]"
+                   type="text"
+                   value="<%= found_place_detail %>"
+                   placeholder="場所ボタンを選択後に詳細を入力（任意・例: 101教室）"
+                   class="form-control"
+                   data-place-selector-target="detailInput"
+                   data-action="input->place-selector#updateDetail"
+                   <%= "disabled" if selected_found_place_area.blank? %>>
           </div>
 
-          <div class="mb-3">
+          <div>
+            <%= form.label :found_at, "拾得日時", class: "form-label fw-bold" %>
+            <%= form.datetime_local_field :found_at, class: "form-control" %>
+          </div>
+
+          <div>
             <%= form.label :category, "種類", class: "form-label fw-bold" %>
-            <%= form.text_field :category, class: "form-control", placeholder: "例：傘、財布、文房具" %>
+            <%= form.text_field :category, placeholder: "例: 傘、文房具、財布", class: "form-control" %>
           </div>
 
-          <div class="mb-4">
+          <div>
             <%= form.label :feature, "特徴", class: "form-label fw-bold" %>
-            <%= form.text_area :feature, rows: 3, class: "form-control", placeholder: "色やブランド、傷などの特徴を入力" %>
+            <%= form.text_area :feature, rows: 3, placeholder: "色や目印などを入力", class: "form-control" %>
           </div>
 
-          <div class="d-grid">
-            <%= form.submit "登録する", class: "btn btn-primary btn-lg" %>
+          <div class="d-grid pt-2">
+            <%= form.submit "忘れ物を登録", class: "btn btn-primary btn-lg" %>
           </div>
         <% end %>
       </div>
