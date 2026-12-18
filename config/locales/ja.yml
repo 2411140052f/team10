@@ -1,0 +1,67 @@
+ja:
+  activerecord:
+    models:
+      lost_item: 落とし物
+      missing_report: 捜索願
+      deletion_request: 削除申請
+      staff: 職員
+    attributes:
+      lost_item:
+        name: 物の名前
+        found_place: 拾得場所
+        found_at: 拾得日時
+        feature: 特徴
+        category: 種類
+        status: ステータス
+        handed_over_at: 受け渡し日時
+        photo: 写真
+      missing_report:
+        code: 捜索願ID
+        name: 物の名前
+        lost_place: 落とした場所
+        lost_at: 落とした日時
+        feature: 特徴
+        category: 種類
+        photo: 写真
+      deletion_request:
+        missing_report: 捜索願
+        student_number: 学籍番号
+        name: 氏名
+      staff:
+        username: ユーザー名
+        password: パスワード
+        password_confirmation: パスワード（確認）
+        role: 権限
+    errors:
+      messages:
+        record_invalid: "バリデーションに失敗しました: %{errors}"
+        restrict_dependent_destroy:
+          has_one: "%{record}が存在しているため削除できません"
+          has_many: "%{record}が存在しているため削除できません"
+  errors:
+    format: "%{attribute}%{message}"
+    messages:
+      blank: を入力してください
+      taken: はすでに使用されています
+      too_short: は%{count}文字以上で入力してください
+      too_long: は%{count}文字以内で入力してください
+      confirmation: と%{attribute}の入力が一致しません
+      invalid: は不正な値です
+      required: を入力してください
+  support:
+    array:
+      words_connector: "、"
+      two_words_connector: "、"
+      last_word_connector: "、"
+  time:
+    am: 午前
+    pm: 午後
+    formats:
+      default: "%Y/%m/%d %H:%M:%S"
+      short: "%Y/%m/%d %H:%M"
+      long: "%Y年%m月%d日 %H:%M"
+  date:
+    formats:
+      default: "%Y/%m/%d"
+      short: "%m/%d"
+      long: "%Y年%m月%d日"
